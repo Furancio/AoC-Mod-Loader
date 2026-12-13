@@ -1,0 +1,16 @@
+/target/
+__pycache__/
+*.py[cod]
+*.exe
+*.dll
+*.pdb
+*.zip
+*.log
+# Jamais de fichiers du jeu, de sauvegardes ni de mods dans ce dépôt
+profile/
+romfs/
+exefs/
+*.bin
+*.nsp
+*.xci
+*.nca
