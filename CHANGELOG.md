@@ -1,5 +1,9 @@
 # Changelog
 
+## v1.0.1
+
+- Updated the F2 panel and the local build for Recomp 0.6.0.
+
 ## v1.0.0
 
 - First public release.

@@ -2,7 +2,7 @@
 
 # AoC Mod Loader
 
-Manage your mods for [Age of Calamity Recomp](https://github.com/eliasm4r/AgeOfCalamityRecomp) on Windows. The current version supports Recomp 0.5.13 and game version 1.3.0.
+Manage your mods for [Age of Calamity Recomp](https://github.com/eliasm4r/AgeOfCalamityRecomp) on Windows. The current version supports Recomp 0.6.0 and game version 1.3.0.
 
 Import mods from ZIP files or folders, choose which ones to use, and set their priority. The launcher also supports profiles, checks for conflicts, and backs up saves. Press **F2** in game to see active mods. **F1** opens the game settings.
 

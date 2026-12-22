@@ -159,7 +159,7 @@ static void loader_panel(uint32_t w,uint32_t h,float scale) {
     ltext(dl,font,P(12.5f),ImVec2(c.x,y+P(10)),MUTED,summary,0.5f);
     ImVec2 bc(c.x,b.y-P(30)),bs(P(112),P(26));
     dl->AddRect(ImVec2(bc.x-bs.x*0.5f,bc.y-bs.y*0.5f),ImVec2(bc.x+bs.x*0.5f,bc.y+bs.y*0.5f),GOLD,bs.y*0.5f,0,fmaxf(1.0f,P(1)));
-    ltext(dl,font,P(11.5f),bc,GOLD,"VERSION  1.0",0.5f,0.5f);
+    ltext(dl,font,P(11.5f),bc,GOLD,"VERSION  1.0.1",0.5f,0.5f);
 
     // ---- right: title, the card with the load order, the footer
     float x0=b.x+P(22),x1=o.x+W-P(22),top=o.y+P(22);
@@ -253,7 +253,7 @@ static void loader_panel(uint32_t w,uint32_t h,float scale) {
 
 def patch(game,dest):
     root=game.parents[1]
-    require((root/'VERSION').read_text().strip()=='0.5.13','Mod Loader requires Recomp 0.5.13')
+    require((root/'VERSION').read_text().strip()=='0.6.0','Mod Loader requires Recomp 0.6.0')
     win=root/'build/win' 
     ninja=(win/'host.ninja').read_text(encoding='utf8')
     args=next(x for x in ninja.splitlines() if x.startswith('build ') and ': link ' in x).split(': link ')[1]
@@ -311,7 +311,9 @@ def patch(game,dest):
         objs[objs.index(lib)]=archive
         rsp=tmp/'link.rsp' 
         rsp.write_text('\n'.join('"'+x.as_posix()+'"' for x in objs),encoding='utf8')
-        libs='-lpsapi -lbcrypt -lvulkan-1 -luser32 -lgdi32 -ldwmapi -limm32 -lwinmm -lole32 -lshell32 -luuid -lSDL3 -lopus -l:libvpx.a -l:libstdc++.a -l:libwinpthread.a'.split()
+        libs='-lpsapi -lbcrypt -luser32 -lgdi32 -ldwmapi -limm32 -lwinmm -lole32 -lshell32 -luuid -lSDL3 -lopus -l:libvpx.a -l:libstdc++.a -l:libwinpthread.a'.split()
+        libs.insert(2,str(win/'host/libvulkan-1-delay.a'))
+        libs.append('-Wl,-Xlink=-delayload:vulkan-1.dll')
         run(['-fuse-ld=lld','-Wl,--threads=1,--stack,16777216','@'+str(rsp),*libs,'-o',str(tmp/'loader.exe')])
         os.replace(tmp/'loader.exe',dest)
         marker.write_text(sign+str(dest.stat().st_mtime_ns))
