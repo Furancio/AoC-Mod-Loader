@@ -225,6 +225,8 @@ mod tests {
     #[test]
     fn versions() {
         assert!(newer("v1.0.1", "1.0.0"));
+        assert!(newer("v1.0.2", "1.0.1"));
+        assert!(!newer("v1.0.2", "1.0.2"));
         assert!(newer("v1.10", "1.9.9"));
         assert!(!newer("v1.0.0", "1.0.0"));
         assert!(!newer("v0.9", "1.0.0"));

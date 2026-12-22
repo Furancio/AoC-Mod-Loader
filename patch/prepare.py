@@ -159,7 +159,7 @@ static void loader_panel(uint32_t w,uint32_t h,float scale) {
     ltext(dl,font,P(12.5f),ImVec2(c.x,y+P(10)),MUTED,summary,0.5f);
     ImVec2 bc(c.x,b.y-P(30)),bs(P(112),P(26));
     dl->AddRect(ImVec2(bc.x-bs.x*0.5f,bc.y-bs.y*0.5f),ImVec2(bc.x+bs.x*0.5f,bc.y+bs.y*0.5f),GOLD,bs.y*0.5f,0,fmaxf(1.0f,P(1)));
-    ltext(dl,font,P(11.5f),bc,GOLD,"VERSION  1.0.1",0.5f,0.5f);
+    ltext(dl,font,P(11.5f),bc,GOLD,"VERSION  1.0.2",0.5f,0.5f);
 
     // ---- right: title, the card with the load order, the footer
     float x0=b.x+P(22),x1=o.x+W-P(22),top=o.y+P(22);
@@ -251,6 +251,19 @@ static void loader_panel(uint32_t w,uint32_t h,float scale) {
 }
 """
 
+def trace_shop(text):
+    # Native shop confirmation, Recomp 0.6.0. Read-only diagnostics.
+    for anchor,event,a,b in [
+        ('    if ((uint32_t)x11 == 0) { goto L_7000c61eb0; }','select','x11','0'),
+        ('L_7000c61f28:;','bag-full','c->x[14]','c->x[12]'),
+        ('L_7000c61f80:;','accepted','c->x[14]','c->x[12]'),
+        ('L_7000c61cdc:;','confirm','0','0'),
+        ('L_7000c6158c:;','quantity','x8','0'),
+        ('L_7000c61a94:;','checkout','0','0')]:
+        line=f'    loader_shop_event(c->x[19],"{event}",(unsigned)({a}),(unsigned)({b}));'
+        text=once(text,anchor,(anchor+'\n'+line if anchor.startswith('L') else line+'\n'+anchor))
+    return 'extern void loader_shop_event(unsigned long long,const char *,unsigned,unsigned);\n'+text
+
 def patch(game,dest):
     root=game.parents[1]
     require((root/'VERSION').read_text().strip()=='0.6.0','Mod Loader requires Recomp 0.6.0')
@@ -261,6 +274,7 @@ def patch(game,dest):
     require(all(x.is_relative_to(win) and x.suffix in ('.a','.o') and x.is_file() for x in objs),'Incomplete local Recomp build')
     srcs=['ui/menu.cpp','ui/menu_win.cpp','mods.c','cheats.c']
     pieces={Path(rel).name: transform(Path(rel).name,(root/'runtime'/rel).read_text(encoding='utf8')) for rel in srcs}
+    pieces['main_0146.c']=trace_shop((win/'generated/main/main_0146.c').read_text(encoding='utf8'))
     # Only the three map builders, never reward handling or facility dispatch.
     for num in (161,164,174):
         name=f'main_{num:04}.c'
@@ -466,6 +480,12 @@ int loader_white(void){
     uint64_t shop=shop_ptr(shop_ptr(def+56*8)+48)+7*48;
     return shop_read(shop+28,1)==14 && shop_read(shop+29,2)==0x707;
 }
+void loader_shop_event(unsigned long long ui,const char *event,unsigned a,unsigned b){
+    if(!ui || shop_read(ui+0x88,4)!=7 || !loader_white())return;
+    rt_log("mod-shop: %s a=%u b=%u qty=%u total=%u can-pay=%u",event,a,b,
+        (unsigned)shop_read(ui+0x9c,4),(unsigned)shop_read(ui+0xa0,4),
+        (unsigned)shop_read(ui+0xa4,1));
+}
 static void loader_shop(void){
     static int loaded,n,active;
     static unsigned items[13][5];
@@ -513,18 +533,20 @@ static void loader_shop(void){
     unsigned char *free_slot=NULL;
     // A session supply per offer, independent of Link's current equipment.
     static unsigned remaining[13],initialized;
-    unsigned max_order=0,owned=0;
+    unsigned max_order=0,owned=0,has_weapon=0;
     static const unsigned char empty[144]={0};
     for(int i=0;i<71;i++){
         unsigned char *w=shop_row(slots,i,144);
         if(!w)return;
         unsigned type=shop_word(w+16),order=shop_word(w);
-        if(!i && !type)return;
+        if(type)has_weapon=1;
         if(order>max_order)max_order=order;
         for(int j=0;j<n;j++)if(type==items[j][1])owned|=1u<<j;
-        if(i>0 && i<10 && !free_slot && !memcmp(w,empty,sizeof empty))free_slot=w;
+        if(i<10 && !free_slot && !memcmp(w,empty,sizeof empty))free_slot=w;
     }
-    if(max_order>=65535)return;
+    // Slot zero can be vacant after a sale. Never grant into a blank profile.
+    // Suppress stale saved quantities when the next order cannot be assigned.
+    if(!has_weapon || max_order>=65535)free_slot=NULL;
     for(int j=0;j<n;j++){
         unsigned *it=items[j];
         unsigned char *ticket=bag+0x2c2+it[0]*2;
@@ -537,6 +559,13 @@ static void loader_shop(void){
         }
         // Single-copy offers keep the original ownership check.
         int available=free_slot && (limit>1 || !(owned&(1u<<j)));
+        static unsigned last_state[13];
+        unsigned state=1+available+2*shop_word(ticket)+4*has_weapon+8*(max_order>=65535);
+        if(last_state[j]!=state){
+            rt_log("mod-shop: item=%u available=%d ticket=%u initialized=%u order-full=%d supply=%u",
+                it[0],available,shop_word(ticket),has_weapon,max_order>=65535,remaining[j]);
+            last_state[j]=state;
+        }
         if(available && shop_word(ticket)==1 && !memcmp(free_slot,empty,144)){
             // Native shop handles the price. Redeem one paid material, never write money.
             unsigned char record[144]={0};
@@ -547,6 +576,7 @@ static void loader_shop(void){
             if(!memcmp(free_slot,record,144)){
                 ticket[0]=0;
                 if(remaining[j])remaining[j]--;
+                rt_log("mod-shop: delivered equipment=%u to Link, supply=%u",it[1],remaining[j]);
             }
             free_slot=NULL;available=0;
         }

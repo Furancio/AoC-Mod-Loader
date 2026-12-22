@@ -1,6 +1,6 @@
 [package]
 name = "acr-mod-launcher"
-version = "1.0.1"
+version = "1.0.2"
 edition = "2021"
 description = "Mod launcher and loader for Age of Calamity Recomp"
 

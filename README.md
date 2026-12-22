@@ -40,8 +40,8 @@ To rebuild the icon from `icon/source.png`, run `python icon/make_icon.py`. This
 
 ## Making a release
 
-1. Update `version` in `Cargo.toml` and add a `## vX.Y.Z` section to `CHANGELOG.md`.
-2. Commit the changes and push a matching tag, such as `v1.0.1`.
+1. Update the version in `Cargo.toml`, `Cargo.lock` and the F2 panel in `patch/prepare.py` and add a `## vX.Y.Z` section to `CHANGELOG.md`.
+2. Commit the changes and push a matching tag, such as `v1.0.2`.
 3. The Release workflow runs the tests, builds the launcher, and publishes the executable with the changelog notes.
 
 ## Game files and mods

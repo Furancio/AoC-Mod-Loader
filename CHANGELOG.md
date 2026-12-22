@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.0.2
+
+- Fixed a Modded Shop bug that could leave a purchase undelivered when Link's first weapon slot was empty.
+- The shop now shows zero stock if Link's inventory hasn't loaded or a new weapon can't be numbered.
+- If a purchase fails, look for `mod-shop` in `game.log` to see where it stopped.
+
 ## v1.0.1
 
 - Updated the F2 panel and the local build for Recomp 0.6.0.
